@@ -1225,8 +1225,14 @@ class MainWindow(QMainWindow):
     # =========================================
     # AI RESPONSE
     # =========================================
-
+    
     def handle_ai_response(self, response):
+
+        # Reload tasks because Jarvis may have changed tasks.json.
+        self.tasks = load_tasks()
+
+        # Refresh the selected calendar day's task list.
+        self.update_task_list()
 
         self.add_chat_message(
             "JARVIS",
@@ -1377,13 +1383,12 @@ class MainWindow(QMainWindow):
     # UPDATE TASK VIEWER
     # =========================================
 
+    
     def update_task_list(self):
 
         selected_date = self.calendar.selectedDate()
 
-        date_key = selected_date.toString(
-            "yyyy-MM-dd"
-        )
+        date_key = selected_date.toString("yyyy-MM-dd")
 
         readable_date = selected_date.toString(
             "dddd, dd MMMM yyyy"
@@ -1394,6 +1399,22 @@ class MainWindow(QMainWindow):
         )
 
         self.task_list.clear()
+
+        # Read completion information.
+        status_file = PROJECT_ROOT / "task_status.json"
+
+        try:
+
+            if status_file.exists():
+
+                with open(status_file, "r", encoding="utf-8") as file:
+                    task_status = json.load(file)
+
+            else:
+                task_status = {}
+
+        except (OSError, json.JSONDecodeError):
+            task_status = {}
 
         tasks = self.tasks.get(date_key, [])
 
@@ -1416,9 +1437,19 @@ class MainWindow(QMainWindow):
 
             for index, task in enumerate(tasks, start=1):
 
-                item = QListWidgetItem(
-                    f"  {index}.   {task}"
-                )
+                key = f"{date_key}|{task}"
+
+                completed = task_status.get(key, False)
+
+                if completed:
+                    display_text = f"  ✓   {index}.   {task}  [COMPLETED]"
+                else:
+                    display_text = f"  {index}.   {task}"
+
+                item = QListWidgetItem(display_text)
+
+                if completed:
+                    item.setForeground(Qt.GlobalColor.gray)
 
                 estimated_lines = max(
                     1,
@@ -1430,6 +1461,7 @@ class MainWindow(QMainWindow):
                 )
 
                 self.task_list.addItem(item)
+
 
     # =========================================
     # CPU AND RAM
